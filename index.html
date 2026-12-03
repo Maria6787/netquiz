@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>NetPrep Trainer</title>
+<style>
+  :root{
+    --bg:#0a0f1e; --panel:#131c33; --panel2:#1a2442; --line:#27324f;
+    --txt:#e7edff; --dim:#8e9bbd; --acc:#4ea1ff; --ok:#2ed573; --bad:#ff5a68;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;color:var(--txt);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(900px 500px at 15% -10%,#1c2a52 0%,transparent 60%),
+               radial-gradient(700px 400px at 95% 0%,#2a1c3f 0%,transparent 55%),var(--bg);
+    min-height:100vh;
+  }
+  .wrap{max-width:900px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:19px;margin:0 0 2px;letter-spacing:.3px}
+  h1 span{color:var(--acc)}
+  .sub{font-size:12px;color:var(--dim);margin-bottom:16px}
+  nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  nav button{background:var(--panel);color:var(--dim);border:1px solid var(--line);
+    padding:9px 14px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600}
+  nav button.on{background:linear-gradient(180deg,#2a63b8,#1f4c8f);color:#fff;border-color:#3d7ad6}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .spacer{flex:1}
+  .pill{font-size:11px;padding:4px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--dim)}
+  .cat{font-size:11px;color:var(--acc);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+  .q{font-size:15px;line-height:1.55;margin:12px 0 4px}
+  .target{font-family:var(--mono);font-size:24px;font-weight:700;letter-spacing:.5px;color:#fff;margin:10px 0}
+  .target small{font-size:15px;color:var(--acc)}
+  .target b{color:var(--acc)}
+  .opts{display:grid;gap:9px;margin-top:14px}
+  .opt{text-align:left;background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    padding:13px 15px;border-radius:11px;cursor:pointer;font-size:14px;font-family:var(--mono);
+    transition:.12s}
+  .opt:hover:not(:disabled){border-color:var(--acc);transform:translateY(-1px)}
+  .opt:disabled{cursor:default}
+  .opt.correct{border-color:var(--ok);background:rgba(46,213,115,.14)}
+  .opt.wrong{border-color:var(--bad);background:rgba(255,90,104,.14)}
+  .opt .key{color:var(--dim);font-size:11px;margin-right:8px}
+  .exp{margin-top:12px;font-size:13px;line-height:1.6;color:var(--dim);
+    border-left:3px solid var(--acc);padding-left:12px;display:none}
+  .exp.show{display:block}
+  .btn{background:linear-gradient(180deg,#2a63b8,#1f4c8f);border:1px solid #3d7ad6;color:#fff;
+    padding:10px 18px;border-radius:10px;cursor:pointer;font-weight:600;font-size:13px}
+  .btn.ghost{background:var(--panel2);border-color:var(--line);color:var(--dim)}
+  input[type=text]{background:#0d1528;border:1px solid var(--line);color:#fff;border-radius:10px;
+    padding:12px 14px;font-family:var(--mono);font-size:15px;width:100%}
+  input[type=text]:focus{outline:none;border-color:var(--acc)}
+  .stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:14px}
+  .stat div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .stat b{display:block;font-size:20px}
+  .stat small{color:var(--dim);font-size:11px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+  .hidden{display:none!important}
+  .flash{position:fixed;inset:0;pointer-events:none;background:rgba(46,213,115,.10);
+    opacity:0;transition:opacity .25s}
+  .flash.on{opacity:1}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    opacity:0;background:#1b2440;border:1px solid var(--line);padding:12px 20px;border-radius:12px;
+    font-size:13px;transition:.25s;pointer-events:none;z-index:9}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="flash" id="flash"></div>
+<div class="wrap">
+  <h1>Net<span>Prep</span> Trainer</h1>
+  <div class="sub">Subnetting · OSPF · ACL · Troubleshooting — intern prep drills</div>
+
+  <nav>
+    <button data-tab="drill" class="on">🎯 Subnet Drill</button>
+    <button data-tab="quiz">📚 Quiz Bank</button>
+    <button data-tab="stats">📈 Stats</button>
+  </nav>
+
+  <!-- ================= DRILL ================= -->
+  <section id="drill">
+    <div class="panel">
+      <div class="row">
+        <span class="pill" id="drillMode">Multiple choice</span>
+        <button class="btn ghost" id="modeBtn">Switch to type-in</button>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="sprintBtn">⏱ 60s Sprint</button>
+      </div>
+      <div class="stat">
+        <div><b id="dScore">0</b><small>Correct</small></div>
+        <div><b id="dWrong">0</b><small>Wrong</small></div>
+        <div><b id="dStreak">0</b><small>Streak</small></div>
+        <div><b id="dBest">0</b><small>Best streak</small></div>
+        <div><b id="dTimer">—</b><small>Timer</small></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="cat" id="dCat">SUBNETTING</div>
+      <div class="q" id="dQ">—</div>
+      <div class="target" id="dTarget"></div>
+      <div class="opts" id="dOpts"></div>
+      <div id="dTypeWrap" class="hidden">
+        <input type="text" id="dInput" placeholder="Type your answer…" autocomplete="off"/>
+        <div class="row" style="margin-top:10px"><button class="btn" id="dCheck">Check</button></div>
+      </div>
+      <div class="exp" id="dExp"></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="dNext">Next question →</button>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="dReset">Reset session</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= QUIZ ================= -->
+  <section id="quiz" class="hidden">
+    <div class="panel">
+      <div class="row">
+        <button class="btn ghost catbtn on" data-cat="all">All</button>
+        <button class="btn ghost catbtn" data-cat="OSPF">OSPF</button>
+        <button class="btn ghost catbtn" data-cat="ACL">ACL</button>
+        <button class="btn ghost catbtn" data-cat="TCP/IP">TCP/IP &amp; OSI</button>
+        <button class="btn ghost catbtn" data-cat="Switching">Switching/VLAN</button>
+        <button class="btn ghost catbtn" data-cat="Troubleshooting">Troubleshooting</button>
+      </div>
+      <div class="stat">
+        <div><b id="qNum">0</b><small>Answered</small></div>
+        <div><b id="qAcc">—</b><small>Accuracy</small></div>
+        <div><b id="qStreak">0</b><small>Streak</small></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="cat" id="qCat">OSPF</div>
+      <div class="q" id="qQ">—</div>
+      <div class="opts" id="qOpts"></div>
+      <div class="exp" id="qExp"></div>
+      <div class="row" style="margin-top:14px"><button class="btn" id="qNext">Next question →</button></div>
+    </div>
+  </section>
+
+  <!-- ================= STATS ================= -->
+  <section id="stats" class="hidden">
+    <div class="panel">
+      <div class="cat">PROGRESS</div>
+      <table id="statTable">
+        <thead><tr><th>Category</th><th>Answered</th><th>Correct</th><th>Accuracy</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="row" style="margin-top:16px">
+        <button class="btn ghost" id="resetAll">Reset all progress</button>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   HELPERS
+============================================================ */
+const $  = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const randInt = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const pick    = a => a[randInt(0,a.length-1)];
+const esc     = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=randInt(0,i); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const norm = s => String(s).trim().toLowerCase().replace(/\s+/g,'');
+
+/* ---- IPv4 math (all unsigned 32-bit) ---- */
+const P = n => n <= 0 ? 0 : (0xFFFFFFFF << (32-n)) >>> 0;
+const intToIp = n => { n >>>= 0; return [n>>>24,(n>>>16)&255,(n>>>8)&255,n&255].join('.'); };
+function ipToInt(ip){
+  const p = String(ip).trim().split('.');
+  if(p.length !== 4) return null;
+  let n = 0;
+  for(const o of p){
+    if(!/^\d{1,3}$/.test(o)) return null;
+    const v = +o; if(v > 255) return null;
+    n = (n*256 + v) >>> 0;
+  }
+  return n >>> 0;
+}
+const hostCount = p => p >= 31 ? (p === 31 ? 2 : 1) : Math.pow(2, 32-p) - 2;
+
+/* ============================================================
+   STORAGE
+============================================================ */
+const LSKEY = 'netprep.v1';
+let store = { stats:{}, bestStreak:0, sprintBest:0 };
+try { Object.assign(store, JSON.parse(localStorage.getItem(LSKEY) || '{}')); } catch(e){}
+const save = () => { try{ localStorage.setItem(LSKEY, JSON.stringify(store)); }catch(e){} };
+function record(cat, ok){
+  if(!store.stats[cat]) store.stats[cat] = {a:0,c:0};
+  store.stats[cat].a++; if(ok) store.stats[cat].c++;
+  save();
+}
+
+/* ============================================================
+   UI HELPERS
+============================================================ */
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._id); t._id = setTimeout(()=>t.classList.remove('on'), 2200);
+}
+function flash(){
+  const f = $('#flash'); f.classList.add('on');
+  clearTimeout(f._id); f._id = setTimeout(()=>f.classList.remove('on'), 180);
+}
+function renderOptions(el, options, correctIdx, cb){
+  el.innerHTML = ''; el.dataset.done = '';
+  options.forEach((o,i) => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.innerHTML = '<span class="key">'+(i+1)+'</span>' + esc(o);
+    b.addEventListener('click', () => {
+      if(el.dataset.done) return;
+      el.dataset.done = '1';
+      [...el.children].forEach(c => c.disabled = true);
+      if(i === correctIdx) b.classList.add('correct');
+      else { b.classList.add('wrong'); el.children[correctIdx].classList.add('correct'); }
+      cb(i === correctIdx);
+    });
+    el.appendChild(b);
+  });
+}
+
+/* ============================================================
+   QUESTION BANK
+============================================================ */
+const BANK = [
+/* ---------------- OSPF ---------------- */
+{cat:'OSPF',q:'Which command shows OSPF neighbor adjacencies and their current state?',
+ opts:['show ip ospf neighbor','show ip route ospf','show ip protocols','show ip ospf interface'],a:0,
+ exp:'"show ip ospf neighbor" lists neighbor router IDs, state (FULL, 2WAY, EXSTART…), dead timer and the interface. Route info lives in "show ip route ospf".'},
+{cat:'OSPF',q:'In the routing table, what does the code "O IA" mean?',
+ opts:['Inter-area OSPF route (learned from another area)','Intra-area OSPF route','OSPF external route (redistributed)','Directly connected network'],a:0,
+ exp:'O = OSPF, IA = Inter-Area, learned through an ABR from a different area. If you never see O IA, your design is single-area — worth knowing before an interviewer asks.'},
+{cat:'OSPF',q:'What is the default OSPF hello interval on a broadcast (Ethernet) network?',
+ opts:['10 seconds','30 seconds','40 seconds','5 seconds'],a:0,
+ exp:'Broadcast and point-to-point: hello 10s / dead 40s. NBMA: hello 30s / dead 120s. Timers must match on both sides.'},
+{cat:'OSPF',q:'What is the default administrative distance of OSPF?',
+ opts:['110','90','120','1'],a:0,
+ exp:'Connected 0, Static 1, EIGRP 90, OSPF 110, RIP 120. Lower AD wins.'},
+{cat:'OSPF',q:'Which router connects a non-backbone area to Area 0?',
+ opts:['Area Border Router (ABR)','Autonomous System Boundary Router (ASBR)','Designated Router (DR)','Backbone Router'],a:0,
+ exp:'An ABR has at least one interface in Area 0 and one in another area. An ASBR injects external routes into OSPF.'},
+{cat:'OSPF',q:'Which multicast addresses does OSPF use?',
+ opts:['224.0.0.5 and 224.0.0.6','224.0.0.9 and 224.0.0.10','224.0.0.1 and 224.0.0.2','239.0.0.5 and 239.0.0.6'],a:0,
+ exp:'224.0.0.5 = AllSPFRouters, 224.0.0.6 = AllDRouters. 224.0.0.9 is RIPv2 and 224.0.0.10 is EIGRP.'},
+{cat:'OSPF',q:'Which area is always the OSPF backbone?',
+ opts:['Area 0','Area 1','Area 51','The lowest-numbered area'],a:0,
+ exp:'All other areas must connect to Area 0. Traffic between two non-backbone areas must pass through the backbone (or a virtual link).'},
+{cat:'OSPF',q:'Which of these is NOT required for two routers to form an OSPF adjacency?',
+ opts:['Identical router ID','Matching area ID','Matching hello and dead timers','Matching MTU on the interface'],a:0,
+ exp:'Router IDs must be UNIQUE, not identical. Area ID, timers, MTU, subnet, authentication and stub flags must match.'},
+{cat:'OSPF',q:'A router has all of its interfaces in Area 5 and nothing in Area 0. What is it called?',
+ opts:['Internal router','Area Border Router','ASBR','Backbone router'],a:0,
+ exp:'All interfaces in one non-backbone area = internal router. This also means the lab is single-area OSPF, not multi-area — a classic terminology trap.'},
+{cat:'OSPF',q:'Which LSA type is the Router LSA, flooded only inside its own area?',
+ opts:['Type 1','Type 2','Type 3','Type 5'],a:0,
+ exp:'Type 1 = Router LSA, Type 2 = Network LSA (DR), Type 3 = Summary LSA (ABR, inter-area), Type 5 = External LSA (ASBR).'},
+
+/* ---------------- ACL ---------------- */
+{cat:'ACL',q:'A standard ACL can filter based on…',
+ opts:['Source IP address only','Source and destination IP','Protocol and port number','MAC address'],a:0,
+ exp:'Standard ACLs match source IP only (1–99, 1300–1399). Use an extended ACL if you need destination, protocol or port.'},
+{cat:'ACL',q:'An extended ACL can match on…',
+ opts:['Source, destination, protocol and port','Source IP only','MAC address and VLAN','Only TCP flags'],a:0,
+ exp:'Extended ACLs (100–199, 2000–2699) can match source, destination, protocol (ip/tcp/udp/icmp) and ports such as eq 80.'},
+{cat:'ACL',q:'Where should a standard ACL be placed?',
+ opts:['As close to the destination as possible','As close to the source as possible','On the core router only','On every interface'],a:0,
+ exp:'Standard ACLs match source only, so placing them near the source can accidentally block traffic to other destinations. Near the destination is safest.'},
+{cat:'ACL',q:'Where should an extended ACL be placed?',
+ opts:['As close to the source as possible','As close to the destination as possible','Only on the WAN edge','After the routing table lookup'],a:0,
+ exp:'Extended ACLs are precise, so placing them near the source drops unwanted traffic early and saves bandwidth.'},
+{cat:'ACL',q:'What is the implicit rule at the end of every Cisco ACL?',
+ opts:['Deny all traffic','Permit all traffic','Log all traffic','There is no implicit rule'],a:0,
+ exp:'Every ACL ends with an invisible "deny any any". That is why an ACL containing only deny lines blocks everything else too.'},
+{cat:'ACL',q:'Which number ranges are valid for a standard ACL?',
+ opts:['1–99 and 1300–1399','100–199 and 2000–2699','1–199 only','1000–1999 only'],a:0,
+ exp:'Standard: 1–99, 1300–1399. Extended: 100–199, 2000–2699. Named ACLs avoid the numbers entirely.'},
+{cat:'ACL',q:'In "access-list 46 deny host 145.46.0.2", what does the keyword host mean?',
+ opts:['Match exactly that one address (/32)','Match the whole 145.46.0.0/24 subnet','Match any host in the ACL','Match the broadcast address'],a:0,
+ exp:'"host X" is shorthand for "X 0.0.0.0" — a wildcard of all zeros, i.e. an exact /32 match.'},
+{cat:'ACL',q:'You apply "ip access-group 46 out" on Fa6/0. What does it filter?',
+ opts:['Traffic leaving the router through Fa6/0','Traffic entering the router on Fa6/0','Only traffic generated by the router','Traffic on all interfaces'],a:0,
+ exp:'out = outbound = packets being sent OUT of that interface, after the routing decision. in = packets arriving on that interface.'},
+{cat:'ACL',q:'Which command shows how many packets each ACL line has matched?',
+ opts:['show access-lists','show ip route','show running-config','show ip interface brief'],a:0,
+ exp:'"show access-lists" shows per-line match counters. A line with 0 matches is either unnecessary or placed in the wrong direction.'},
+{cat:'ACL',q:'You need to block only HTTP from one host to one server. Which ACL type do you need?',
+ opts:['Extended ACL','Standard ACL','Neither — use a route-map','Neither — use port-security'],a:0,
+ exp:'You must match source + destination + protocol + port, which only an extended ACL can do.'},
+
+/* ---------------- TCP/IP & OSI ---------------- */
+{cat:'TCP/IP',q:'At which OSI layer does a switch primarily operate?',
+ opts:['Layer 2 (Data Link)','Layer 1 (Physical)','Layer 3 (Network)','Layer 4 (Transport)'],a:0,
+ exp:'Switches forward frames using MAC addresses at Layer 2. A hub is Layer 1, a router is Layer 3.'},
+{cat:'TCP/IP',q:'At which OSI layer does a router operate?',
+ opts:['Layer 3 (Network)','Layer 2 (Data Link)','Layer 4 (Transport)','Layer 7 (Application)'],a:0,
+ exp:'Routers make forwarding decisions based on IP addresses — Layer 3.'},
+{cat:'TCP/IP',q:'What is the correct order of the DHCP process?',
+ opts:['Discover, Offer, Request, Acknowledge','Discover, Request, Offer, Acknowledge','Offer, Discover, Request, Acknowledge','Request, Offer, Discover, Acknowledge'],a:0,
+ exp:'DORA: Discover (broadcast) → Offer → Request → Ack. DHCP uses UDP 67 on the server and UDP 68 on the client.'},
+{cat:'TCP/IP',q:'Which port does DNS use?',
+ opts:['53','80','443','123'],a:0,
+ exp:'DNS = 53 (UDP for normal queries, TCP for zone transfers and large responses). 123 is NTP.'},
+{cat:'TCP/IP',q:'Which port does SSH use?',
+ opts:['22','23','21','25'],a:0,
+ exp:'SSH 22, Telnet 23 (unencrypted — disable it), FTP 20/21, SMTP 25.'},
+{cat:'TCP/IP',q:'Which transport protocol is connection-oriented and uses a 3-way handshake?',
+ opts:['TCP','UDP','ICMP','ARP'],a:0,
+ exp:'TCP: SYN → SYN-ACK → ACK. UDP is connectionless with no handshake and no retransmission.'},
+{cat:'TCP/IP',q:'What does ARP do?',
+ opts:['Resolves an IP address to a MAC address','Resolves a MAC address to an IP address','Assigns IP addresses automatically','Translates private IPs to public IPs'],a:0,
+ exp:'ARP asks "who has 192.168.1.1? tell 192.168.1.5" and the owner replies with its MAC. The reverse direction is RARP.'},
+{cat:'TCP/IP',q:'Which protocol does the ping command use?',
+ opts:['ICMP','TCP','UDP','IGMP'],a:0,
+ exp:'Ping uses ICMP Echo Request / Echo Reply. This is exactly why an ACL that denies ICMP breaks your ping test.'},
+{cat:'TCP/IP',q:'What is the main purpose of NAT?',
+ opts:['Translate private IP addresses to public IP addresses','Encrypt traffic between sites','Assign IP addresses automatically','Prevent Layer 2 loops'],a:0,
+ exp:'NAT/PAT lets many private hosts share one public IP. It also hides internal addressing from the outside.'},
+{cat:'TCP/IP',q:'Which of these is NOT a private IPv4 range?',
+ opts:['172.32.0.0/16','10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'],a:0,
+ exp:'Private ranges: 10.0.0.0/8, 172.16.0.0/12 (172.16–172.31), 192.168.0.0/16. 172.32.x.x is public.'},
+{cat:'TCP/IP',q:'What does a host do when the destination IP is outside its own subnet?',
+ opts:['Sends the frame to its default gateway','Sends an ARP request for the destination directly','Drops the packet','Broadcasts to the whole network'],a:0,
+ exp:'The host ARPs for the gateway MAC and sends the frame there. The gateway then routes it toward the destination.'},
+{cat:'TCP/IP',q:'Which OSI layer handles logical addressing and path selection?',
+ opts:['Network (Layer 3)','Data Link (Layer 2)','Transport (Layer 4)','Session (Layer 5)'],a:0,
+ exp:'IP addressing and routing decisions happen at Layer 3.'},
+
+/* ---------------- SWITCHING ---------------- */
+{cat:'Switching',q:'What does a trunk port carry?',
+ opts:['Multiple VLANs using 802.1Q tags','A single VLAN untagged','Only voice traffic','Only the native VLAN'],a:0,
+ exp:'Trunks carry multiple VLANs; frames are tagged with a VLAN ID except on the native VLAN.'},
+{cat:'Switching',q:'How large is the 802.1Q VLAN tag inserted into an Ethernet frame?',
+ opts:['4 bytes','2 bytes','8 bytes','1 byte'],a:0,
+ exp:'4 bytes total: 2-byte TPID (0x8100) plus a 2-byte TCI holding priority, DEI and the 12-bit VLAN ID.'},
+{cat:'Switching',q:'Which is the default VLAN on a Cisco switch?',
+ opts:['VLAN 1','VLAN 0','VLAN 100','VLAN 4095'],a:0,
+ exp:'VLAN 1 is the default VLAN and the default native VLAN. Best practice is to change the native VLAN for security.'},
+{cat:'Switching',q:'Which technique provides inter-VLAN routing with a single physical router interface?',
+ opts:['Router-on-a-stick with subinterfaces','Port security','Spanning Tree','VTP pruning'],a:0,
+ exp:'One trunk link to the router plus one subinterface per VLAN ("encapsulation dot1q <vlan>"). An L3 switch with SVIs does the same job faster.'},
+{cat:'Switching',q:'What is the purpose of Spanning Tree Protocol (STP)?',
+ opts:['Prevent Layer 2 loops','Prevent Layer 3 loops','Load-balance traffic across VLANs','Assign VLANs to ports automatically'],a:0,
+ exp:'STP blocks redundant paths so broadcast frames cannot loop forever. IP has TTL to stop loops; Ethernet does not.'},
+{cat:'Switching',q:'What is the difference between an access port and a trunk port?',
+ opts:['Access carries one VLAN untagged; trunk carries many VLANs tagged','Access is always faster than trunk','A trunk carries only the native VLAN','They are functionally identical'],a:0,
+ exp:'Access ports connect end devices and belong to exactly one data VLAN. Trunks connect switches and routers.'},
+
+/* ---------------- TROUBLESHOOTING ---------------- */
+{cat:'Troubleshooting',q:'A PC can ping 8.8.8.8 but not google.com. What is the most likely problem?',
+ opts:['DNS resolution','Default gateway','Physical cable','Routing table'],a:0,
+ exp:'Ping by IP works but name resolution fails → DNS. Check the configured DNS server and test with nslookup or dig.'},
+{cat:'Troubleshooting',q:'"show ip interface brief" shows an interface as "administratively down". What do you do?',
+ opts:['Enter "no shutdown" on the interface','Replace the cable','Change the IP address','Reload the router'],a:0,
+ exp:'"administratively down" means the port is shut down in configuration. A plain "down/down" would point to a physical problem.'},
+{cat:'Troubleshooting',q:'An interface shows "up/down" in "show ip interface brief". What does that indicate?',
+ opts:['Layer 1 is fine but Layer 2 is not (cable, remote end, encapsulation)','The interface is shut down','The IP address is missing','An ACL is blocking traffic'],a:0,
+ exp:'Status up / protocol down usually means a physical or Layer 2 mismatch: bad cable, wrong encapsulation, or the far end is down.'},
+{cat:'Troubleshooting',q:'Two OSPF routers are stuck in EXSTART state. What is the most likely cause?',
+ opts:['MTU mismatch','Duplicate router ID','Area ID mismatch','STP blocking the port'],a:0,
+ exp:'EXSTART is the master/slave negotiation for DBD packets. An MTU mismatch keeps the routers stuck at that stage.'},
+{cat:'Troubleshooting',q:'Two OSPF routers never leave INIT state. What is the most likely cause?',
+ opts:['Area ID or authentication mismatch, or one-way communication','MTU mismatch','Duplicate IP addresses','A missing default route'],a:0,
+ exp:'INIT means hellos are being received but the neighbor does not see this router in return — usually a mismatched area, mismatched authentication, or one-way traffic.'},
+{cat:'Troubleshooting',q:'You applied an ACL but traffic still gets through. What should you check FIRST?',
+ opts:['Whether the ACL is applied on the correct interface and direction','Whether the router needs a reboot','Whether the cable is Cat5e or Cat6','Whether NAT is enabled'],a:0,
+ exp:'Check "show ip interface <intf>" for the access-group and direction, then "show access-lists" for hit counters. Wrong direction is the classic mistake.'},
+{cat:'Troubleshooting',q:'A PC cannot reach a server in another subnet, but it can ping its default gateway. What is the next step?',
+ opts:['Traceroute toward the server and check routing on the intermediate routers','Replace the PC network card','Reinstall the operating system','Reset the switch'],a:0,
+ exp:'The gateway is reachable, so Layer 2 to the gateway is fine. The problem is beyond it: routing, an ACL, or the destination host itself.'},
+{cat:'Troubleshooting',q:'Users report intermittent connectivity and duplicate-IP warnings. What is the most likely cause?',
+ opts:['Two devices are using the same IP address','The cable is too long','DNS is misconfigured','STP is disabled'],a:0,
+ exp:'Check the ARP table ("show arp") and the DHCP scope for conflicts. A duplicate IP causes flapping ARP entries and random disconnects.'},
+{cat:'Troubleshooting',q:'A link works but performs badly with late collisions and FCS errors. What is the likely cause?',
+ opts:['Duplex mismatch','Wrong VLAN','Missing route','ACL blocking traffic'],a:0,
+ exp:'Half-duplex on one side and full-duplex on the other causes collisions plus CRC/FCS errors. Check "show interfaces" for duplex and error counters.'}
+];
+
+/* ============================================================
+   TABS
+============================================================ */
+$$('nav button').forEach(b => b.addEventListener('click', () => {
+  $$('nav button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  ['drill','quiz','stats'].forEach(t => $('#'+t).classList.toggle('hidden', t !== b.dataset.tab));
+  if(b.dataset.tab === 'stats') renderStats();
+}));
+
+/* ============================================================
+   SUBNET DRILL
+============================================================ */
+const D = { q:null, score:0, wrong:0, streak:0, best:0, answered:false,
+            typeIn:false, sprint:false, timeLeft:0, timerId:null, total:0 };
+
+function baseIp(){
+  const c = pick(['10','172','192','145']);
+  let o;
+  if(c === '10')       o = [10, randInt(0,255), randInt(0,255), randInt(1,254)];
+  else if(c === '172') o = [172, randInt(16,31), randInt(0,255), randInt(1,254)];
+  else if(c === '192') o = [192, 168, randInt(0,255), randInt(1,254)];
+  else                 o = [145, 46, randInt(0,15), randInt(1,254)];
+  return intToIp(((o[0]<<24) | (o[1]<<16) | (o[2]<<8) | o[3]) >>> 0);
+}
+
+function makeOptions(correct, pool){
+  const uniq = [...new Set(pool.filter(x => x !== correct))];
+  shuffle(uniq);
+  const opts = [correct, ...uniq.slice(0,3)];
+  while(opts.length < 4) opts.push(correct + ' '); // safety net
+  return shuffle(opts);
+}
+
+function makeSubnetQ(){
+  const ip = baseIp();
+  const ipInt = ipToInt(ip);
+  const prefix = randInt(16, 30);
+  const m = P(prefix);
+  const net = (ipInt & m) >>> 0;
+  const size = Math.pow(2, 32 - prefix);
+  const bc = (net | (~m >>> 0)) >>> 0;
+  const type = pick(['network','broadcast','mask','hosts']);
+
+  let q, correct, pool, exp;
+
+  if(type === 'network'){
+    q = 'What is the NETWORK address of this subnet?';
+    correct = intToIp(net);
+    pool = [ip, intToIp((net + size) >>> 0), intToIp((net - size) >>> 0),
+            intToIp((ipInt & 0xFFFFFF00) >>> 0)];
+    for(const dp of [-3,-2,-1,1,2,3]){
+      const p2 = prefix + dp; if(p2 < 8 || p2 > 30) continue;
+      pool.push(intToIp((ipInt & P(p2)) >>> 0));
+    }
+    exp = 'Block size = 2^(32−'+prefix+') = '+size+'. Network = IP AND mask = '+intToIp(m)+'.';
+  } else if(type === 'broadcast'){
+    q = 'What is the BROADCAST address of this subnet?';
+    correct = intToIp(bc);
+    pool = [intToIp(net), ip, intToIp((bc+1) >>> 0), intToIp((bc-1) >>> 0),
+            intToIp((bc + size) >>> 0)];
+    for(const dp of [-2,-1,1,2]){
+      const p2 = prefix + dp; if(p2 < 8 || p2 > 30) continue;
+      const m2 = P(p2), n2 = (ipInt & m2) >>> 0;
+      pool.push(intToIp((n2 | (~m2 >>> 0)) >>> 0));
+    }
+    exp = 'Broadcast = network + (block size − 1) = '+intToIp(net)+' + '+(size-1)+' = '+intToIp(bc)+'.';
+  } else if(type === 'mask'){
+    q = 'What is the SUBNET MASK in dotted decimal?';
+    correct = intToIp(m);
+    pool = ['255.255.255.0','255.255.0.0','255.255.255.128','255.255.255.192',
+            '255.255.255.224','255.255.255.240','255.255.255.248','255.255.255.252',
+            '255.255.254.0','255.255.252.0','255.255.248.0','255.255.240.0'];
+    for(const dp of [-3,-2,-1,1,2,3]){ const p2 = prefix+dp; if(p2>=8&&p2<=30) pool.push(intToIp(P(p2))); }
+    exp = 'A /'+prefix+' mask has '+prefix+' ones followed by '+(32-prefix)+' zeros → '+intToIp(m)+'.';
+  } else {
+    q = 'How many USABLE host addresses does this subnet provide?';
+    correct = String(hostCount(prefix));
+    pool = [String(Math.pow(2,32-prefix)), String(Math.pow(2,32-prefix)+2),
+            String(32-prefix), String(Math.pow(2,32-prefix)/2)];
+    for(const dp of [-3,-2,-1,1,2,3]){ const p2 = prefix+dp; if(p2>=8&&p2<=32) pool.push(String(hostCount(p2))); }
+    exp = 'Host bits = 32 − '+prefix+' = '+(32-prefix)+'. Usable = 2^'+(32-prefix)+' − 2 = '+correct+'.';
+  }
+
+  return {
+    cat: 'SUBNETTING · ' + type.toUpperCase(),
+    q, target: '<span>'+ip+'</span><small>/'+prefix+'</small>',
+    answer: correct, options: makeOptions(correct, pool), exp
+  };
+}
+
+function makeReqQ(){
+  const need = pick([2,6,14,30,50,100,126,200,254,300,500,1000,2000,4000]);
+  let p = 30;
+  while(p > 8 && hostCount(p) < need) p--;
+  const correct = '/' + p;
+  const pool = [];
+  for(const dp of [-3,-2,-1,1,2,3]){ const p2 = p+dp; if(p2 >= 8 && p2 <= 30) pool.push('/'+p2); }
+  pool.push('/', '/24', '/22', '/30');
+  return {
+    cat: 'VLSM · PREFIX SELECTION',
+    q: 'You need at least this many USABLE hosts on ONE subnet. What is the smallest prefix that fits?',
+    target: 'Need ≥ <b>'+need+'</b> usable hosts',
+    answer: correct, options: makeOptions(correct, pool),
+    exp: '/'+p+' gives 2^'+(32-p)+' − 2 = '+hostCount(p)+' usable hosts. /'+(p+1)+' only gives '+hostCount(p+1)+', which is too small. (Matches the VLSM logic in your own project.)'
+  };
+}
+
+function newDrillQ(){
+  D.q = (Math.random() < 0.22) ? makeReqQ() : makeSubnetQ();
+  D.answered = false;
+  $('#dCat').textContent = D.q.cat;
+  $('#dQ').textContent = D.q.q;
+  $('#dTarget').innerHTML = D.q.target;
+  $('#dExp').classList.remove('show');
+  $('#dExp').textContent = '';
+  $('#dOpts').innerHTML = '';
+  $('#dOpts').classList.toggle('hidden', D.typeIn);
+  $('#dTypeWrap').classList.toggle('hidden', !D.typeIn);
+
+  if(D.typeIn){
+    const inp = $('#dInput'); inp.value = ''; inp.disabled = false; inp.focus();
+  } else {
+    const correctIdx = D.q.options.indexOf(D.q.answer);
+    renderOptions($('#dOpts'), D.q.options, correctIdx, ok => drillAnswer(ok));
+  }
+}
+
+function drillAnswer(ok){
+  if(D.answered) return;
+  D.answered = true; D.total++;
+  if(ok){
+    D.score++; D.streak++; if(D.streak > D.best) D.best = D.streak;
+    flash();
+  } else {
+    D.wrong++; D.streak = 0;
+  }
+  if(D.best > store.bestStreak){ store.bestStreak = D.best; }
+  record('Subnetting', ok);
+  $('#dScore').textContent  = D.score;
+  $('#dWrong').textContent  = D.wrong;
+  $('#dStreak').textContent = D.streak;
+  $('#dBest').textContent   = D.best;
+  $('#dExp').innerHTML = (ok ? '✅ Correct. ' : '❌ Answer: <code>'+esc(D.q.answer)+'</code>. ') + esc(D.q.exp);
+  $('#dExp').classList.add('show');
+}
+
+function checkTyped(){
+  if(D.answered) return;
+  const raw = $('#dInput').value;
+  if(!raw.trim()) return;
+  const a = norm(D.q.answer);
+  const g = norm(raw);
+  let ok;
+  if(/^\d+$/.test(a)) ok = g.replace(/[^\d]/g,'') === a;
+  else ok = g.replace(/^\//,'') === a.replace(/^\//,'');
+  $('#dInput').disabled = true;
+  drillAnswer(ok);
+}
+
+$('#dNext').addEventListener('click', newDrillQ);
+$('#dCheck').addEventListener('click', checkTyped);
+$('#dInput').addEventListener('keydown', e => { if(e.key === 'Enter') checkTyped(); });
+
+$('#modeBtn').addEventListener('click', () => {
+  D.typeIn = !D.typeIn;
+  $('#modeBtn').textContent = D.typeIn ? 'Switch to multiple choice' : 'Switch to type-in';
+  $('#drillMode').textContent = D.typeIn ? 'Type-in mode' : 'Multiple choice';
+  newDrillQ();
+});
+
+$('#dReset').addEventListener('click', () => {
+  D.score = D.wrong = D.streak = D.best = D.total = 0;
+  $('#dScore').textContent = $('#dWrong').textContent = $('#dStreak').textContent = $('#dBest').textContent = '0';
+  stopSprint();
+  newDrillQ();
+});
+
+/* ---- 60s sprint ---- */
+function stopSprint(){
+  D.sprint = false;
+  clearInterval(D.timerId); D.timerId = null;
+  $('#dTimer').textContent = '—';
+  $('#sprintBtn').textContent = '⏱ 60s Sprint';
+}
+$('#sprintBtn').addEventListener('click', () => {
+  if(D.sprint){ stopSprint(); toast('Sprint cancelled'); return; }
+  D.sprint = true; D.timeLeft = 60;
+  D.score = D.wrong = D.streak = 0;
+  $('#dScore').textContent = '0'; $('#dWrong').textContent = '0'; $('#dStreak').textContent = '0';
+  $('#sprintBtn').textContent = 'Stop sprint';
+  $('#dTimer').textContent = '60s';
+  newDrillQ();
+  D.timerId = setInterval(() => {
+    D.timeLeft--;
+    $('#dTimer').textContent = D.timeLeft + 's';
+    if(D.timeLeft <= 0){
+      stopSprint();
+      if(D.score > (store.sprintBest || 0)){ store.sprintBest = D.score; save(); }
+      toast('Time! ✅ ' + D.score + ' correct · ❌ ' + D.wrong + ' wrong · best streak ' + D.best +
+            ' (personal best: ' + (store.sprintBest || 0) + ')');
+    }
+  }, 1000);
+});
+
+/* ============================================================
+   QUIZ MODE
+============================================================ */
+const Q = { pool:[], cur:null, cat:'all', answered:0, correct:0, streak:0, locked:false };
+
+function rebuildPool(){
+  Q.pool = shuffle(BANK.filter(q => Q.cat === 'all' || q.cat === Q.cat).slice());
+}
+function nextQuiz(){
+  if(!Q.pool || !Q.pool.length) rebuildPool();
+  Q.cur = Q.pool.pop();
+  Q.locked = false;
+  $('#qCat').textContent = Q.cur.cat;
+  $('#qQ').textContent = Q.cur.q;
+  $('#qExp').classList.remove('show');
+  $('#qExp').textContent = '';
+
+  const order = shuffle(Q.cur.opts.map((_,i) => i));
+  const options = order.map(i => Q.cur.opts[i]);
+  const correctIdx = order.indexOf(Q.cur.a);
+
+  renderOptions($('#qOpts'), options, correctIdx, ok => {
+    Q.answered++; if(ok) Q.correct++;
+    Q.streak = ok ? Q.streak + 1 : 0;
+    record(Q.cur.cat, ok);
+    if(Q.correct / Q.answered > 0 || Q.answered) { /* noop */ }
+    $('#qNum').textContent = Q.answered;
+    $('#qAcc').textContent = Math.round(Q.correct / Q.answered * 100) + '%';
+    $('#qStreak').textContent = Q.streak;
+    $('#qExp').innerHTML = (ok ? '✅ Correct. ' : '❌ Correct answer: <code>'+esc(Q.cur.opts[Q.cur.a])+'</code>. ') + esc(Q.cur.exp);
+    $('#qExp').classList.add('show');
+  });
+}
+$('#qNext').addEventListener('click', nextQuiz);
+$$('.catbtn').forEach(b => b.addEventListener('click', () => {
+  $$('.catbtn').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  Q.cat = b.dataset.cat;
+  rebuildPool();
+  nextQuiz();
+}));
+
+/* ============================================================
+   KEYBOARD 1-4 + ENTER
+============================================================ */
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT') return;
+  const drillVisible = !$('#drill').classList.contains('hidden');
+  const quizVisible  = !$('#quiz').classList.contains('hidden');
+  if(['1','2','3','4'].includes(e.key)){
+    const el = drillVisible ? $('#dOpts') : (quizVisible ? $('#qOpts') : null);
+    if(el && el.children.length >= +e.key) el.children[+e.key - 1].click();
+  }
+  if(e.key === 'Enter' || e.key === ' '){
+    if(drillVisible && D.answered){ e.preventDefault(); newDrillQ(); }
+    if(quizVisible && $('#qOpts').dataset.done){ e.preventDefault(); nextQuiz(); }
+  }
+});
+
+/* ============================================================
+   STATS
+============================================================ */
+function renderStats(){
+  const tb = $('#statTable tbody');
+  tb.innerHTML = '';
+  const cats = ['Subnetting','OSPF','ACL','TCP/IP','Switching','Troubleshooting'];
+  let any = false;
+  cats.forEach(c => {
+    const s = store.stats[c];
+    if(!s) return;
+    any = true;
+    const acc = s.a ? Math.round(s.c/s.a*100) : 0;
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td>'+c+'</td><td>'+s.a+'</td><td>'+s.c+'</td><td>'+acc+'%</td>';
+    tb.appendChild(tr);
+  });
+  if(!any){
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td colspan="4" style="color:var(--dim)">No data yet — answer some questions first.</td>';
+    tb.appendChild(tr);
+  }
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><b>Best streak</b></td><td colspan="3">'+ (store.bestStreak||0) +'</td>';
+  tb.appendChild(tr);
+  const tr2 = document.createElement('tr');
+  tr2.innerHTML = '<td><b>Best 60s sprint</b></td><td colspan="3">'+ (store.sprintBest||0) +' correct</td>';
+  tb.appendChild(tr2);
+}
+$('#resetAll').addEventListener('click', () => {
+  store = { stats:{}, bestStreak:0, sprintBest:0 };
+  save(); renderStats(); toast('Progress reset');
+});
+
+/* ============================================================
+   BOOT
+============================================================ */
+newDrillQ();
+rebuildPool();
+nextQuiz();
+</script>
+</body>
+</html>
